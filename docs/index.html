@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COVID-19 Global Pandemic &amp; Socioeconomic Analytics</title>
+  <meta name="description" content="Interactive data analytics dashboard combining JHU CSSE COVID-19 global time series with World Bank socioeconomic indicators." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #162033;
+      --border: #24324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #172554 0%, var(--bg) 42%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.78);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 12px var(--blue);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .gh-btn:hover { border-color: var(--blue); background: #1e2d47; text-decoration: none; }
+
+    .hero {
+      padding: 44px 0 28px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--blue);
+      font-size: 0.76rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 740px;
+      font-size: 1rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin: 26px 0 34px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent, var(--blue));
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      margin: 6px 0 2px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .section {
+      margin-bottom: 36px;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-header h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill-btn, select, input[type="search"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    input[type="search"] { cursor: text; min-width: 190px; }
+
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--blue);
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+    }
+
+    .grid-even {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 350px;
+      width: 100%;
+    }
+
+    .chart-wrap-sm {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+
+    .card h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .card-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 430px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      position: sticky;
+      top: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th:hover { color: var(--text); }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .corr-table td {
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.79rem;
+      padding: 10px 8px;
+    }
+
+    .corr-table th {
+      text-align: center;
+      font-size: 0.71rem;
+      white-space: normal;
+      line-height: 1.25;
+      cursor: default;
+    }
+
+    .corr-table th:first-child { text-align: left; }
+
+    .note-box {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.83rem;
+      margin-bottom: 24px;
+    }
+
+    .country-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .chip button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+
+    .chip button:hover { color: var(--red); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #loading {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    @media (max-width: 960px) {
+      .grid-2, .grid-even { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>COVID-19 Analytics</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#global">Global Trend</a>
+        <a href="#continents">Continents</a>
+        <a href="#compare">Compare Countries</a>
+        <a href="#socioeconomic">Socioeconomic</a>
+        <a href="#leaderboard">Leaderboard</a>
+      </nav>
+      <a class="gh-btn" href="https://github.com/VeeramallaAkhilandeshwari-1109/covid-19" target="_blank" rel="noopener">
+        View on GitHub ↗
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="badge">JHU CSSE + World Bank Open Data</span>
+      <h1>Global COVID-19 Pandemic &amp; Socioeconomic Analysis</h1>
+      <p>
+        End-to-end exploratory data analysis combining Johns Hopkins University CSSE global time-series data
+        with World Bank development indicators to uncover pandemic trajectories, regional impacts, mortality patterns,
+        and socioeconomic correlations.
+      </p>
+    </section>
+
+    <div id="loading">Loading processed analytics dataset…</div>
+
+    <div id="app" style="display:none;">
+      <section class="kpi-grid" id="kpi-grid"></section>
+
+      <div class="note-box" id="data-note"></div>
+
+      <!-- Global Trend -->
+      <section class="section" id="global">
+        <div class="section-header">
+          <h2>Global Pandemic Trajectory</h2>
+          <div class="controls">
+            <button class="pill-btn active" data-global-mode="confirmed">Cumulative Cases</button>
+            <button class="pill-btn" data-global-mode="dead">Cumulative Deaths</button>
+            <button class="pill-btn" data-global-mode="daily">Daily New (Weekly Avg)</button>
+            <button class="pill-btn" id="log-toggle">Log Scale</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="chart-wrap">
+            <canvas id="globalChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Continents -->
+      <section class="section" id="continents">
+        <div class="section-header">
+          <h2>Continental Breakdown</h2>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Cumulative Confirmed Cases Over Time</h3>
+            <p class="card-desc">Weekly aggregated totals across inhabited continents.</p>
+            <div class="chart-wrap-sm">
+              <canvas id="continentLineChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Share of Global Confirmed Cases</h3>
+            <p class="card-desc">Latest cumulative distribution by continent.</p>
+            <div class="chart-wrap-sm">
+              <canvas id="continentDonutChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Country Comparison -->
+      <section class="section" id="compare">
+        <div class="section-header">
+          <h2>Compare Countries</h2>
+          <div class="controls">
+            <select id="countryPicker" aria-label="Add country to compare"></select>
+            <select id="countryMetric" aria-label="Metric">
+              <option value="confirmed">Cumulative Cases</option>
+              <option value="daily">Daily New (Weekly Avg)</option>
+              <option value="dead">Cumulative Deaths</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="country-chips" id="countryChips"></div>
+          <div class="chart-wrap">
+            <canvas id="countryChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Socioeconomic Insights -->
+      <section class="section" id="socioeconomic">
+        <div class="section-header">
+          <h2>Socioeconomic Correlations (World Bank)</h2>
+          <div class="controls">
+            <select id="scatterX" aria-label="X-axis indicator">
+              <option value="rural">Rural population (%)</option>
+              <option value="gdp">GDP per capita (PPP $)</option>
+              <option value="healthcare">Healthcare exp. (% GDP)</option>
+              <option value="life_exp">Life expectancy (years)</option>
+            </select>
+            <select id="scatterY" aria-label="Y-axis metric">
+              <option value="cases_per_mln">Cases per million</option>
+              <option value="dead_per_mln">Deaths per million</option>
+              <option value="mortality">Case fatality rate (%)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-even">
+          <div class="card">
+            <h3 id="scatterTitle">Indicator vs Pandemic Metric</h3>
+            <p class="card-desc" id="scatterStats">Pearson correlation &amp; linear trend across countries (&gt;5,000 cases, excluding Yemen outlier).</p>
+            <div class="chart-wrap-sm">
+              <canvas id="scatterChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Correlation Matrix</h3>
+            <p class="card-desc">Pairwise Pearson correlations across COVID-19 and World Bank indicators.</p>
+            <div class="table-wrap" style="max-height: 310px;">
+              <table class="corr-table" id="corrTable"></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Leaderboard -->
+      <section class="section" id="leaderboard">
+        <div class="section-header">
+          <h2>Country Statistics Leaderboard</h2>
+          <div class="controls">
+            <input type="search" id="searchInput" placeholder="Search country…" />
+            <select id="continentFilter" aria-label="Filter by continent">
+              <option value="ALL">All Continents</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="leaderTable">
+              <thead>
+                <tr>
+                  <th data-sort="country">Country</th>
+                  <th data-sort="continent">Continent</th>
+                  <th class="num" data-sort="confirmed">Confirmed ▼</th>
+                  <th class="num" data-sort="dead">Deaths</th>
+                  <th class="num" data-sort="mortality">CFR (%)</th>
+                  <th class="num" data-sort="cases_per_mln">Cases / 1M</th>
+                  <th class="num" data-sort="dead_per_mln">Deaths / 1M</th>
+                </tr>
+              </thead>
+              <tbody id="leaderBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        Data sources: <a href="https://github.com/CSSEGISandData/COVID-19" target="_blank" rel="noopener">JHU CSSE COVID-19</a>
+        &amp; <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a>.
+      </div>
+      <div>
+        Adapted from <a href="https://github.com/shsarv/Data-Analytics-Projects-in-python" target="_blank" rel="noopener">shsarv/Data-Analytics-Projects-in-python</a> (MIT License).
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#fb7185', '#2dd4bf', '#f97316'];
+    let DATA = null;
+    let globalChart, continentLineChart, continentDonutChart, countryChart, scatterChart;
+    let globalMode = 'confirmed';
+    let useLog = false;
+    let selectedCountries = ['US', 'India', 'Brazil', 'United Kingdom'];
+    let sortKey = 'confirmed';
+    let sortDir = -1;
+
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(51, 65, 85, 0.55)';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+
+    const fmtCompact = (v) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return '—';
+      return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+    };
+    const fmtNum = (v) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return '—';
+      return new Intl.NumberFormat('en-US').format(Math.round(v));
+    };
+
+    function renderKPIs() {
+      const m = DATA.meta;
+      const kpis = [
+        { label: 'Global Confirmed Cases', value: fmtCompact(m.total_confirmed), sub: `${fmtNum(m.total_confirmed)} total`, accent: '#38bdf8' },
+        { label: 'Global Deaths', value: fmtCompact(m.total_deaths), sub: `${fmtNum(m.total_deaths)} total`, accent: '#f87171' },
+        { label: 'Global Case Fatality', value: `${m.global_cfr}%`, sub: 'Deaths / Confirmed', accent: '#fbbf24' },
+        { label: 'Peak Daily Avg (Weekly)', value: fmtCompact(m.peak_daily_avg), sub: `Week of ${m.peak_date}`, accent: '#a78bfa' },
+        { label: 'Countries Analyzed', value: m.countries_count, sub: `${m.date_start} → ${m.date_end}`, accent: '#34d399' },
+      ];
+      document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+        <div class="kpi-card" style="--accent:${k.accent}">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value">${k.value}</div>
+          <div class="kpi-sub">${k.sub}</div>
+        </div>
+      `).join('');
+      document.getElementById('data-note').innerHTML = `<strong>Data Note:</strong> ${m.note}`;
+    }
+
+    function renderGlobalChart() {
+      const ctx = document.getElementById('globalChart');
+      const labels = DATA.dates;
+      const map = {
+        confirmed: { label: 'Cumulative Confirmed Cases', data: DATA.world.confirmed, color: '#38bdf8', fill: true },
+        dead: { label: 'Cumulative Deaths', data: DATA.world.dead, color: '#f87171', fill: true },
+        daily: { label: 'Daily New Cases (Weekly Avg)', data: DATA.world.daily, color: '#fbbf24', fill: true },
+      };
+      const cfg = map[globalMode];
+      if (globalChart) globalChart.destroy();
+      globalChart = new Chart(ctx, {
+        type: globalMode === 'daily' ? 'bar' : 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: cfg.label,
+            data: useLog ? cfg.data.map(v => v > 0 ? v : null) : cfg.data,
+            borderColor: cfg.color,
+            backgroundColor: globalMode === 'daily' ? 'rgba(251,191,36,0.55)' : `${cfg.color}22`,
+            fill: cfg.fill,
+            borderWidth: globalMode === 'daily' ? 0 : 2.3,
+            pointRadius: 0,
+            tension: 0.25,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 12 } },
+            y: {
+              type: useLog ? 'logarithmic' : 'linear',
+              ticks: { callback: v => fmtCompact(v) },
+            },
+          },
+          plugins: {
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.y)}` } },
+          },
+        },
+      });
+    }
+
+    function renderContinents() {
+      const totals = DATA.continents.totals;
+      const names = Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
+      continentLineChart = new Chart(document.getElementById('continentLineChart'), {
+        type: 'line',
+        data: {
+          labels: DATA.dates,
+          datasets: names.map((name, i) => ({
+            label: name,
+            data: DATA.continents.series[name],
+            borderColor: COLORS[i % COLORS.length],
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.2,
+          })),
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8 } },
+            y: { ticks: { callback: v => fmtCompact(v) } },
+          },
+          plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtCompact(c.parsed.y)}` } } },
+        },
+      });
+
+      continentDonutChart = new Chart(document.getElementById('continentDonutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: names,
+          datasets: [{
+            data: names.map(n => totals[n]),
+            backgroundColor: names.map((_, i) => COLORS[i % COLORS.length]),
+            borderColor: '#162033',
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'right' },
+            tooltip: {
+              callbacks: {
+                label: c => {
+                  const total = Object.values(totals).reduce((a, b) => a + b, 0);
+                  const pct = ((c.parsed / total) * 100).toFixed(1);
+                  return `${c.label}: ${fmtCompact(c.parsed)} (${pct}%)`;
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const filterSel = document.getElementById('continentFilter');
+      names.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n; opt.textContent = n;
+        filterSel.appendChild(opt);
+      });
+    }
+
+    function renderCountryChips() {
+      const wrap = document.getElementById('countryChips');
+      wrap.innerHTML = selectedCountries.map((c, i) => `
+        <span class="chip" style="border-color:${COLORS[i % COLORS.length]}66;color:${COLORS[i % COLORS.length]}">
+          ${c}
+          <button data-remove="${c}" aria-label="Remove ${c}">×</button>
+        </span>
+      `).join('');
+      wrap.querySelectorAll('button[data-remove]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedCountries = selectedCountries.filter(c => c !== btn.dataset.remove);
+          renderCountryChips();
+          renderCountryChart();
+        });
+      });
+    }
+
+    function renderCountryChart() {
+      const metric = document.getElementById('countryMetric').value;
+      if (countryChart) countryChart.destroy();
+      countryChart = new Chart(document.getElementById('countryChart'), {
+        type: 'line',
+        data: {
+          labels: DATA.dates,
+          datasets: selectedCountries.map((c, i) => ({
+            label: c,
+            data: DATA.countries.series[c]?.[metric] || [],
+            borderColor: COLORS[i % COLORS.length],
+            borderWidth: 2.2,
+            pointRadius: 0,
+            tension: 0.2,
+          })),
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 12 } },
+            y: { ticks: { callback: v => fmtCompact(v) } },
+          },
+          plugins: {
+            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtNum(c.parsed.y)}` } },
+          },
+        },
+      });
+    }
+
+    function pearson(pairs) {
+      const n = pairs.length;
+      if (n < 3) return { r: 0, r2: 0, slope: 0, intercept: 0 };
+      const sx = pairs.reduce((a, p) => a + p.x, 0);
+      const sy = pairs.reduce((a, p) => a + p.y, 0);
+      const mx = sx / n, my = sy / n;
+      let num = 0, dx = 0, dy = 0;
+      for (const p of pairs) {
+        const vx = p.x - mx, vy = p.y - my;
+        num += vx * vy; dx += vx * vx; dy += vy * vy;
+      }
+      const r = dx && dy ? num / Math.sqrt(dx * dy) : 0;
+      const slope = dx ? num / dx : 0;
+      const intercept = my - slope * mx;
+      return { r, r2: r * r, slope, intercept };
+    }
+
+    function renderScatter() {
+      const xSel = document.getElementById('scatterX');
+      const ySel = document.getElementById('scatterY');
+      const xKey = xSel.value;
+      const yKey = ySel.value;
+      const xLabel = xSel.options[xSel.selectedIndex].text;
+      const yLabel = ySel.options[ySel.selectedIndex].text;
+
+      const pts = DATA.socioeconomic.points
+        .filter(p => p[xKey] !== null && p[yKey] !== null)
+        .map(p => ({ x: p[xKey], y: p[yKey], country: p.country }));
+
+      const reg = pearson(pts);
+      const xs = pts.map(p => p.x);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+
+      document.getElementById('scatterTitle').textContent = `${xLabel} vs ${yLabel}`;
+      document.getElementById('scatterStats').textContent =
+        `Pearson r = ${reg.r.toFixed(2)}  ·  R² = ${reg.r2.toFixed(2)}  ·  n = ${pts.length} countries`;
+
+      if (scatterChart) scatterChart.destroy();
+      scatterChart = new Chart(document.getElementById('scatterChart'), {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Countries',
+              data: pts,
+              backgroundColor: 'rgba(56, 189, 248, 0.65)',
+              borderColor: '#0b1120',
+              pointRadius: 5,
+              pointHoverRadius: 7,
+            },
+            {
+              label: 'Linear Fit',
+              type: 'line',
+              data: [
+                { x: minX, y: reg.slope * minX + reg.intercept },
+                { x: maxX, y: reg.slope * maxX + reg.intercept },
+              ],
+              borderColor: '#fbbf24',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              pointRadius: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { title: { display: true, text: xLabel }, ticks: { callback: v => fmtCompact(v) } },
+            y: { title: { display: true, text: yLabel }, ticks: { callback: v => fmtCompact(v) } },
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const p = ctx.raw;
+                  if (p.country) return `${p.country}: (${fmtNum(p.x)}, ${fmtCompact(p.y)})`;
+                  return `Trend: ${fmtCompact(p.y)}`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function corrColor(val) {
+      if (val >= 0) {
+        const a = Math.min(0.85, Math.abs(val) * 0.85);
+        return `rgba(248, 113, 113, ${a.toFixed(2)})`;
+      }
+      const a = Math.min(0.85, Math.abs(val) * 0.85);
+      return `rgba(56, 189, 248, ${a.toFixed(2)})`;
+    }
+
+    function renderCorrMatrix() {
+      const cols = DATA.socioeconomic.columns;
+      const mat = DATA.socioeconomic.matrix;
+      const tbl = document.getElementById('corrTable');
+      let html = '<thead><tr><th>Indicator</th>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+      mat.forEach((row, i) => {
+        html += `<tr><th style="position:static">${cols[i]}</th>`;
+        row.forEach(v => {
+          const textColor = Math.abs(v) > 0.45 ? '#ffffff' : '#e2e8f0';
+          html += `<td style="background:${corrColor(v)};color:${textColor}">${v.toFixed(2)}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody>';
+      tbl.innerHTML = html;
+    }
+
+    function renderLeaderboard() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cont = document.getElementById('continentFilter').value;
+      const rows = DATA.leaderboard
+        .filter(r => (cont === 'ALL' || r.continent === cont) && r.country.toLowerCase().includes(q))
+        .sort((a, b) => {
+          const va = a[sortKey] ?? -Infinity;
+          const vb = b[sortKey] ?? -Infinity;
+          if (typeof va === 'string') return va.localeCompare(vb) * sortDir;
+          return (va - vb) * sortDir;
+        });
+
+      document.getElementById('leaderBody').innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.country}</strong></td>
+          <td style="color:var(--muted)">${r.continent}</td>
+          <td class="num">${fmtNum(r.confirmed)}</td>
+          <td class="num" style="color:var(--red)">${fmtNum(r.dead)}</td>
+          <td class="num">${r.mortality !== null ? r.mortality.toFixed(2) + '%' : '—'}</td>
+          <td class="num">${fmtNum(r.cases_per_mln)}</td>
+          <td class="num">${fmtNum(r.dead_per_mln)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function init() {
+      try {
+        const res = await fetch('./data/dashboard_data.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        DATA = await res.json();
+      } catch (err) {
+        document.getElementById('loading').innerHTML =
+          `Failed to load <code>./data/dashboard_data.json</code> (${err.message}). If viewing locally, serve <code>docs/</code> over HTTP.`;
+        return;
+      }
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+
+      renderKPIs();
+      renderGlobalChart();
+      renderContinents();
+
+      // Populate country picker
+      const picker = document.getElementById('countryPicker');
+      picker.innerHTML = '<option value="">+ Add country…</option>' +
+        DATA.countries.list.map(c => `<option value="${c}">${c}</option>`).join('');
+      picker.addEventListener('change', () => {
+        const val = picker.value;
+        if (val && !selectedCountries.includes(val) && selectedCountries.length < 6) {
+          selectedCountries.push(val);
+          renderCountryChips();
+          renderCountryChart();
+        }
+        picker.value = '';
+      });
+      selectedCountries = selectedCountries.filter(c => DATA.countries.list.includes(c));
+      renderCountryChips();
+      renderCountryChart();
+      document.getElementById('countryMetric').addEventListener('change', renderCountryChart);
+
+      // Global buttons
+      document.querySelectorAll('[data-global-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-global-mode]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          globalMode = btn.dataset.globalMode;
+          renderGlobalChart();
+        });
+      });
+      document.getElementById('log-toggle').addEventListener('click', (e) => {
+        useLog = !useLog;
+        e.currentTarget.classList.toggle('active', useLog);
+        renderGlobalChart();
+      });
+
+      // Socioeconomic
+      document.getElementById('scatterX').addEventListener('change', renderScatter);
+      document.getElementById('scatterY').addEventListener('change', renderScatter);
+      renderScatter();
+      renderCorrMatrix();
+
+      // Leaderboard
+      document.getElementById('searchInput').addEventListener('input', renderLeaderboard);
+      document.getElementById('continentFilter').addEventListener('change', renderLeaderboard);
+      document.querySelectorAll('#leaderTable th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (sortKey === key) sortDir *= -1;
+          else { sortKey = key; sortDir = key === 'country' || key === 'continent' ? 1 : -1; }
+          document.querySelectorAll('#leaderTable th[data-sort]').forEach(h => {
+            h.textContent = h.textContent.replace(/ [▲▼]$/, '');
+          });
+          th.textContent += sortDir === 1 ? ' ▲' : ' ▼';
+          renderLeaderboard();
+        });
+      });
+      renderLeaderboard();
+    }
+
+    init();
+  </script>
+</body>
+</html>
